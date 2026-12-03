@@ -62,6 +62,7 @@
         <TableHeadCell>Request No</TableHeadCell>
         <TableHeadCell>Requester</TableHeadCell>
         <TableHeadCell>Department</TableHeadCell>
+        <TableHeadCell>Destination Target</TableHeadCell>
         <TableHeadCell>Request Purpose</TableHeadCell>
         <TableHeadCell>Return Type</TableHeadCell>
         <TableHeadCell>Reason</TableHeadCell>
@@ -72,17 +73,17 @@
       </template>
 
       <tr v-if="isLoading">
-        <td colspan="11" class="px-5 py-10 text-center sm:px-6">
+        <td colspan="12" class="px-5 py-10 text-center sm:px-6">
           <p class="text-gray-500 text-theme-sm dark:text-gray-400">Loading finance queue...</p>
         </td>
       </tr>
       <tr v-else-if="errorMessage">
-        <td colspan="11" class="px-5 py-10 text-center sm:px-6">
+        <td colspan="12" class="px-5 py-10 text-center sm:px-6">
           <p class="text-error-600 text-theme-sm dark:text-error-500">{{ errorMessage }}</p>
         </td>
       </tr>
       <tr v-else-if="!queue.length">
-        <td colspan="11" class="px-5 py-10 text-center sm:px-6">
+        <td colspan="12" class="px-5 py-10 text-center sm:px-6">
           <p class="text-gray-500 text-theme-sm dark:text-gray-400">No requests pending Finance review.</p>
         </td>
       </tr>
@@ -125,6 +126,9 @@
         </td>
         <td class="px-5 py-4 whitespace-nowrap sm:px-6">
           <p class="text-gray-500 text-theme-sm dark:text-gray-400">{{ item.department_name || '-' }}</p>
+        </td>
+        <td class="px-5 py-4 whitespace-nowrap sm:px-6">
+          <p class="text-gray-500 text-theme-sm dark:text-gray-400">{{ item.target_department_name || '-' }}</p>
         </td>
         <td class="px-5 py-4 whitespace-nowrap sm:px-6">
           <p class="text-gray-500 text-theme-sm dark:text-gray-400">{{ item.request_purpose_name || '-' }}</p>
