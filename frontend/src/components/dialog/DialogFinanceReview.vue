@@ -36,18 +36,27 @@
             <p class="text-error-600 text-theme-sm dark:text-error-500">{{ loadError }}</p>
           </div>
           <form v-else class="flex flex-col gap-5" @submit.prevent="submit">
-          <div class="flex flex-col gap-3 rounded-xl border border-gray-200 bg-gray-50 px-4 py-3 dark:border-gray-800 dark:bg-white/[0.02]">
-            <div class="flex items-baseline gap-1.5">
-              <span class="text-theme-sm font-medium text-gray-700 dark:text-gray-300">Purpose</span>
-              <span class="text-theme-sm text-gray-500 dark:text-gray-400">:</span>
-              <span class="text-theme-sm text-gray-600 dark:text-gray-300">{{ requestDetail?.request_purpose_name || '-' }}</span>
-            </div>
-            <div class="flex flex-col gap-1.5">
-              <span class="text-theme-sm font-medium text-gray-700 dark:text-gray-300">Reason</span>
-              <p class="whitespace-pre-line break-words text-theme-sm text-gray-600 dark:text-gray-300">
-                {{ requestDetail?.reason || '-' }}
-              </p>
-            </div>
+          <div class="rounded-xl border border-gray-200 bg-gray-50 px-4 py-4 dark:border-gray-800 dark:bg-white/[0.02]">
+            <dl class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <div>
+                <dt class="text-theme-xs font-medium text-gray-500 dark:text-gray-400">Purpose</dt>
+                <dd class="mt-1 text-theme-sm font-medium text-gray-800 dark:text-white/90">
+                  {{ requestDetail?.request_purpose_name || '-' }}
+                </dd>
+              </div>
+              <div>
+                <dt class="text-theme-xs font-medium text-gray-500 dark:text-gray-400">Destination Target</dt>
+                <dd class="mt-1 text-theme-sm font-medium text-gray-800 dark:text-white/90">
+                  {{ requestDetail?.target_department_name || queueItem?.target_department_name || '-' }}
+                </dd>
+              </div>
+              <div class="border-t border-gray-200 pt-4 sm:col-span-2 dark:border-gray-800">
+                <dt class="text-theme-xs font-medium text-gray-500 dark:text-gray-400">Reason</dt>
+                <dd class="mt-1 whitespace-pre-line break-words text-theme-sm text-gray-600 dark:text-gray-300">
+                  {{ requestDetail?.reason || '-' }}
+                </dd>
+              </div>
+            </dl>
           </div>
 
           <div class="overflow-hidden rounded-xl border border-gray-200 dark:border-gray-800">
