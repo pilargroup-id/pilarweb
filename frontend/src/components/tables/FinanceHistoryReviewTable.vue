@@ -74,6 +74,14 @@
             Refresh
           </button>
           <button
+            @click="isImportOpen = true"
+            type="button"
+            class="inline-flex items-center justify-center gap-2 rounded-lg border border-gray-300 bg-white px-4 py-2.5 text-theme-sm font-medium text-gray-700 shadow-theme-xs hover:bg-gray-50 hover:text-gray-800 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-400 dark:hover:bg-white/[0.03] dark:hover:text-gray-200"
+          >
+            <UploadIcon class="h-4 w-4" />
+            Import
+          </button>
+          <button
             @click="isExportOpen = true"
             type="button"
             class="inline-flex items-center justify-center gap-2 rounded-lg bg-brand-500 px-4 py-2.5 text-theme-sm font-medium text-white shadow-theme-xs hover:bg-brand-600"
@@ -235,6 +243,8 @@
 
     <DialogExportFinanceHistory :is-open="isExportOpen" @close="isExportOpen = false" />
 
+    <DialogImportInvoiceGroup :is-open="isImportOpen" @close="isImportOpen = false" @imported="onInvoiceImported" />
+
     <DialogCreateInvoiceGroup
       :is-open="isGroupingOpen"
       :requests="selectedItems"
@@ -382,9 +392,10 @@ import TablePagination from '@/components/tables/TablePagination.vue'
 import DialogRequestDetail from '@/components/dialog/DialogRequestDetail.vue'
 import DialogExportFinanceHistory from '@/components/dialog/secondary/DialogExportFinanceHistory.vue'
 import DialogCreateInvoiceGroup from '@/components/dialog/DialogCreateInvoiceGroup.vue'
+import DialogImportInvoiceGroup from '@/components/dialog/secondary/DialogImportInvoiceGroup.vue'
 import SearchableSelect from '@/components/forms/FormElements/SearchableSelect.vue'
 import DateField from '@/components/forms/FormElements/DateField.vue'
-import { RefreshIcon, EyeIcon, DownloadIcon, FilterIcon, CloseIcon } from '@/icons'
+import { RefreshIcon, EyeIcon, DownloadIcon, UploadIcon, FilterIcon, CloseIcon } from '@/icons'
 
 const history = ref([])
 const isLoading = ref(false)
@@ -398,6 +409,7 @@ const isDetailOpen = ref(false)
 const viewingRequestId = ref(null)
 const isExportOpen = ref(false)
 const isGroupingOpen = ref(false)
+const isImportOpen = ref(false)
 
 const isFilterOpen = ref(false)
 const statusFilterOptions = [
@@ -590,6 +602,12 @@ function clearSelection() {
 }
 
 function onInvoiceCreated() {
+  clearSelection()
+  fetchHistory(meta.page)
+}
+
+// Imported PB change invoice_status, so stale selections must go too.
+function onInvoiceImported() {
   clearSelection()
   fetchHistory(meta.page)
 }

@@ -54,10 +54,12 @@ import SaveIcon from "./SaveIcon.vue";
 import FileCheckIcon from "./FileCheckIcon.vue";
 import DownloadIcon from "./DownloadIcon.vue";
 import FilterIcon from "./FilterIcon.vue";
+import UploadIcon from "./UploadIcon.vue";
 
 export {
   FileCheckIcon,
   DownloadIcon,
+  UploadIcon,
   FilterIcon,
   EyeIcon,
   PencilIcon,

@@ -686,6 +686,79 @@ export function removeInvoiceGroupRequest(
   })
 }
 
+async function requestBlob(path: string, fallbackFilename: string): Promise<{ blob: Blob; filename: string }> {
+  const token = getToken()
+  const headers: Record<string, string> = {}
+  if (token) headers.Authorization = `Bearer ${token}`
+
+  const response = await fetch(`${API_BASE_URL}${path}`, { method: 'GET', headers })
+
+  if (response.status === 401) {
+    clearToken()
+  }
+
+  if (!response.ok) {
+    let message = `Request failed (${response.status})`
+    try {
+      const payload = await response.json()
+      message = payload?.message || message
+    } catch {
+      // response body wasn't JSON; keep the default message
+    }
+    throw new ApiError(message, response.status)
+  }
+
+  const blob = await response.blob()
+  const filename = filenameFromDisposition(response.headers.get('content-disposition'), fallbackFilename)
+  return { blob, filename }
+}
+
+export function downloadInvoiceGroupImportTemplate(): Promise<{ blob: Blob; filename: string }> {
+  return requestBlob('/api/finance/invoice-groups/import-template', 'invoice-grouping-import-template.xlsx')
+}
+
+export interface InvoiceGroupImportResult {
+  rows_processed: number
+  invoice_groups_created: number
+  invoice_groups_existing: number
+  pb_assigned: number
+  pb_skipped_already_grouped: number
+  invoices: Array<{ invoice_number: string; company_code: string; assigned: number; skipped: number }>
+}
+
+export async function importInvoiceGroups(file: File): Promise<ApiResponse<InvoiceGroupImportResult>> {
+  const token = getToken()
+  const headers: Record<string, string> = { Accept: 'application/json' }
+  if (token) headers.Authorization = `Bearer ${token}`
+
+  const formData = new FormData()
+  formData.append('file', file)
+
+  const response = await fetch(`${API_BASE_URL}/api/finance/invoice-groups/import`, {
+    method: 'POST',
+    headers,
+    body: formData,
+  })
+
+  if (response.status === 401) {
+    clearToken()
+  }
+
+  let payload: AnyRecord | null = null
+  try {
+    payload = await response.json()
+  } catch {
+    payload = null
+  }
+
+  if (!response.ok) {
+    const message = payload?.message || `Request failed (${response.status})`
+    throw new ApiError(message, response.status, payload)
+  }
+
+  return payload as ApiResponse<InvoiceGroupImportResult>
+}
+
 export interface FinanceReviewItemDecision {
   request_item_id: number | string
   decision: 'APPROVED' | 'REJECTED' | 'CANCELED'

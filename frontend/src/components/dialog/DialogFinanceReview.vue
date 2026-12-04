@@ -37,20 +37,29 @@
           </div>
           <form v-else class="flex flex-col gap-5" @submit.prevent="submit">
           <div class="rounded-xl border border-gray-200 bg-gray-50 px-4 py-4 dark:border-gray-800 dark:bg-white/[0.02]">
-            <dl class="grid grid-cols-1 gap-4 sm:grid-cols-2">
-              <div>
+            <dl class="grid grid-cols-1 gap-4 sm:grid-cols-3">
+              <div class="min-w-0">
+                <dt class="text-theme-xs font-medium text-gray-500 dark:text-gray-400">Company</dt>
+                <dd
+                  class="mt-1 truncate text-theme-sm font-medium text-gray-800 dark:text-white/90"
+                  :title="companyName"
+                >
+                  {{ companyName || '-' }}
+                </dd>
+              </div>
+              <div class="min-w-0">
                 <dt class="text-theme-xs font-medium text-gray-500 dark:text-gray-400">Purpose</dt>
                 <dd class="mt-1 text-theme-sm font-medium text-gray-800 dark:text-white/90">
                   {{ requestDetail?.request_purpose_name || '-' }}
                 </dd>
               </div>
-              <div>
+              <div class="min-w-0">
                 <dt class="text-theme-xs font-medium text-gray-500 dark:text-gray-400">Destination Target</dt>
                 <dd class="mt-1 text-theme-sm font-medium text-gray-800 dark:text-white/90">
                   {{ requestDetail?.target_department_name || queueItem?.target_department_name || '-' }}
                 </dd>
               </div>
-              <div class="border-t border-gray-200 pt-4 sm:col-span-2 dark:border-gray-800">
+              <div class="border-t border-gray-200 pt-4 sm:col-span-3 dark:border-gray-800">
                 <dt class="text-theme-xs font-medium text-gray-500 dark:text-gray-400">Reason</dt>
                 <dd class="mt-1 whitespace-pre-line break-words text-theme-sm text-gray-600 dark:text-gray-300">
                   {{ requestDetail?.reason || '-' }}
@@ -179,7 +188,7 @@
 </template>
 
 <script setup>
-import { ref, watch } from 'vue'
+import { ref, computed, watch } from 'vue'
 import Modal from '@/components/ui/Modal.vue'
 import { getFinanceRequestById, submitFinanceReview } from '@/service/api'
 
@@ -203,6 +212,15 @@ const errorMessage = ref('')
 const note = ref('')
 const rows = ref([])
 const requestDetail = ref(null)
+
+const companyName = computed(
+  () =>
+    requestDetail.value?.item_company_name ||
+    props.queueItem?.item_company_name ||
+    requestDetail.value?.item_company_code ||
+    props.queueItem?.item_company_code ||
+    ''
+)
 
 function sanitizeApprovedQty(row) {
   let value = Math.trunc(Number(row.approved_qty) || 0)
