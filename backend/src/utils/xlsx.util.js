@@ -1,3 +1,5 @@
+const zlib = require('zlib');
+
 // Tiny XLSX writer using only Node core modules. It writes a single worksheet and
 // intentionally uses ZIP "store" mode so no external npm dependency is required.
 
@@ -178,4 +180,135 @@ function createWorkbookBuffer({ sheetName = 'Report', columns = [], rows = [] })
   return createZip(entries);
 }
 
-module.exports = { createWorkbookBuffer };
+
+function decodeXml(value) {
+  return String(value ?? '')
+    .replace(/&#x([0-9a-fA-F]+);/g, (_, hex) => String.fromCodePoint(parseInt(hex, 16)))
+    .replace(/&#([0-9]+);/g, (_, dec) => String.fromCodePoint(parseInt(dec, 10)))
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&quot;/g, '"')
+    .replace(/&apos;/g, "'")
+    .replace(/&amp;/g, '&');
+}
+
+function readZipEntries(buffer) {
+  if (!Buffer.isBuffer(buffer) || buffer.length < 22) throw new Error('Invalid XLSX/ZIP file');
+  const min = Math.max(0, buffer.length - 65557);
+  let eocd = -1;
+  for (let i = buffer.length - 22; i >= min; i -= 1) {
+    if (buffer.readUInt32LE(i) === 0x06054b50) { eocd = i; break; }
+  }
+  if (eocd < 0) throw new Error('Invalid XLSX central directory');
+  const totalEntries = buffer.readUInt16LE(eocd + 10);
+  const centralOffset = buffer.readUInt32LE(eocd + 16);
+  const entries = new Map();
+  let pos = centralOffset;
+  for (let index = 0; index < totalEntries; index += 1) {
+    if (pos + 46 > buffer.length || buffer.readUInt32LE(pos) !== 0x02014b50) throw new Error('Invalid XLSX central entry');
+    const method = buffer.readUInt16LE(pos + 10);
+    const compressedSize = buffer.readUInt32LE(pos + 20);
+    const nameLength = buffer.readUInt16LE(pos + 28);
+    const extraLength = buffer.readUInt16LE(pos + 30);
+    const commentLength = buffer.readUInt16LE(pos + 32);
+    const localOffset = buffer.readUInt32LE(pos + 42);
+    const name = buffer.slice(pos + 46, pos + 46 + nameLength).toString('utf8');
+    if (localOffset + 30 > buffer.length || buffer.readUInt32LE(localOffset) !== 0x04034b50) throw new Error('Invalid XLSX local entry');
+    const localNameLength = buffer.readUInt16LE(localOffset + 26);
+    const localExtraLength = buffer.readUInt16LE(localOffset + 28);
+    const dataStart = localOffset + 30 + localNameLength + localExtraLength;
+    const compressed = buffer.slice(dataStart, dataStart + compressedSize);
+    let data;
+    if (method === 0) data = compressed;
+    else if (method === 8) data = zlib.inflateRawSync(compressed);
+    else throw new Error(`Unsupported XLSX compression method ${method}`);
+    entries.set(name, data);
+    pos += 46 + nameLength + extraLength + commentLength;
+  }
+  return entries;
+}
+
+function columnIndexFromRef(ref) {
+  const letters = String(ref || '').match(/^[A-Z]+/i)?.[0]?.toUpperCase() || '';
+  let n = 0;
+  for (const ch of letters) n = (n * 26) + ch.charCodeAt(0) - 64;
+  return Math.max(0, n - 1);
+}
+
+function textNodes(xml) {
+  const values = [];
+  const regex = /<t(?:\s[^>]*)?>([\s\S]*?)<\/t>/g;
+  let match;
+  while ((match = regex.exec(xml))) values.push(decodeXml(match[1]));
+  return values.join('');
+}
+
+function parseSharedStrings(xml) {
+  if (!xml) return [];
+  const strings = [];
+  const regex = /<si(?:\s[^>]*)?>([\s\S]*?)<\/si>/g;
+  let match;
+  while ((match = regex.exec(xml))) strings.push(textNodes(match[1]));
+  return strings;
+}
+
+function normalizeHeader(value) {
+  const key = String(value || '').trim().toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '');
+  const aliases = {
+    invoice: 'invoice_number', invoice_no: 'invoice_number', invoice_number: 'invoice_number', no_invoice: 'invoice_number', nomor_invoice: 'invoice_number',
+    pb: 'request_number', pb_no: 'request_number', pb_number: 'request_number', request_no: 'request_number', request_number: 'request_number', no_pb: 'request_number', nomor_pb: 'request_number',
+    note: 'note', notes: 'note', catatan: 'note',
+  };
+  return aliases[key] || key;
+}
+
+function parseWorkbookRows(buffer) {
+  const entries = readZipEntries(buffer);
+  const sheetNames = [...entries.keys()].filter((name) => /^xl\/worksheets\/sheet\d+\.xml$/i.test(name)).sort();
+  if (!sheetNames.length) throw new Error('XLSX worksheet not found');
+  const sheetXml = entries.get(sheetNames[0]).toString('utf8');
+  const shared = parseSharedStrings(entries.get('xl/sharedStrings.xml')?.toString('utf8'));
+  const matrix = [];
+  const rowRegex = /<row(?:\s[^>]*)?>([\s\S]*?)<\/row>/g;
+  let rowMatch;
+  while ((rowMatch = rowRegex.exec(sheetXml))) {
+    const values = [];
+    const cellRegex = /<c\b([^>]*)>([\s\S]*?)<\/c>/g;
+    let cellMatch;
+    while ((cellMatch = cellRegex.exec(rowMatch[1]))) {
+      const attrs = cellMatch[1];
+      const body = cellMatch[2];
+      const ref = attrs.match(/\br="([^"]+)"/)?.[1] || '';
+      const type = attrs.match(/\bt="([^"]+)"/)?.[1] || '';
+      const col = columnIndexFromRef(ref);
+      let value = '';
+      if (type === 'inlineStr') value = textNodes(body);
+      else {
+        const raw = body.match(/<v(?:\s[^>]*)?>([\s\S]*?)<\/v>/)?.[1] ?? '';
+        if (type === 's') value = shared[Number(raw)] ?? '';
+        else if (type === 'b') value = raw === '1' ? 'TRUE' : 'FALSE';
+        else value = decodeXml(raw);
+      }
+      values[col] = String(value ?? '').trim();
+    }
+    matrix.push(values);
+  }
+  if (!matrix.length) throw new Error('XLSX worksheet is empty');
+  const headers = matrix[0].map(normalizeHeader);
+  const rows = [];
+  for (let i = 1; i < matrix.length; i += 1) {
+    const values = matrix[i];
+    const row = { __row_number: i + 1 };
+    let hasValue = false;
+    headers.forEach((header, index) => {
+      if (!header) return;
+      const value = values[index] ?? '';
+      if (value !== '') hasValue = true;
+      row[header] = value;
+    });
+    if (hasValue) rows.push(row);
+  }
+  return { headers, rows };
+}
+
+module.exports = { createWorkbookBuffer, parseWorkbookRows };

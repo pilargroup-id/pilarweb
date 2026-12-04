@@ -13,15 +13,15 @@ const { createError, optionalText, positiveNumber, parsePositiveInt } = require(
 
 const EDITABLE_STATUSES = new Set(['PENDING_DEPARTMENT_APPROVAL','REVERTED_TO_REQUESTER']);
 const ITEM_COMPANIES = Object.freeze({
-  KATO: { code: 'KATO', name: 'PT Kato Piagam Indonesia' },
+  KPI: { code: 'KPI', name: 'PT Kato Piagam Indonesia' },
   PNM: { code: 'PNM', name: 'PT Pilar Niaga Makmur' },
 });
 
 function normalizeItemCompany(value){
   const raw=String(value||'').trim().toUpperCase();
-  const code=raw==='KPI'?'KATO':raw;
+  const code=raw==='KATO'?'KPI':raw;
   const company=ITEM_COMPANIES[code];
-  if(!company)throw createError('item_company_code must be KATO or PNM',422,'ITEM_COMPANY_INVALID');
+  if(!company)throw createError('item_company_code must be KPI or PNM',422,'ITEM_COMPANY_INVALID');
   return company;
 }
 // Itembase does not put the business unit on the item itself: it lives on the brand's sales
@@ -35,7 +35,7 @@ function businessUnitCodes(item){
   return [...new Set(codes.map(c=>String(c??'').trim().toUpperCase()).filter(Boolean))];
 }
 function businessUnitCode(item){return businessUnitCodes(item).join(',');}
-function companyCodeForBusinessUnit(bu){return bu==='KATO'?'KATO':'PNM';}
+function companyCodeForBusinessUnit(bu){return bu==='KATO'?'KPI':'PNM';}
 // Returns the item's company. When its business units span both companies, the expected
 // company (the one chosen on the PB) wins if the item belongs to it.
 function companyFromItem(item,expectedCompanyCode=null){
